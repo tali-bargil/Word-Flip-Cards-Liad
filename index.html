@@ -61,9 +61,7 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .donebox button{font:600 17px Rubik,sans-serif;min-height:48px;padding:8px 24px;border-radius:14px;border:0;background:var(--accent);color:#fff;cursor:pointer}
 .donebox .second{background:transparent;color:var(--ink);margin-top:8px;border:2px solid #b9c4d1}
 .donebox button{width:100%}
-.rounds{display:flex;align-items:center;gap:8px;justify-content:center;margin:-6px 0 18px;font-weight:600}
-.rounds button{font:600 17px Rubik,sans-serif;min-height:44px;min-width:52px;padding:6px 10px;border-radius:12px;border:0;background:var(--soft);color:var(--text);cursor:pointer;white-space:nowrap}
-.rounds button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.roundinfo{margin:-6px 0 18px;font-weight:600;text-align:center}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 </style>
@@ -76,7 +74,7 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   <button data-mode="en" aria-pressed="false">English → עברית</button>
   <button data-mode="mix" aria-pressed="false">Mix</button>
 </div>
-<div class="rounds" role="group" aria-label="Round"><span>Round</span><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button></div>
+<p class="roundinfo" id="roundinfo"></p>
 <div class="voicerow">
   <label for="voice">Voice</label>
   <select id="voice"><option value="">Loading voices…</option></select>
@@ -98,7 +96,7 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 </div>
 <div class="prog" aria-hidden="true"><div id="fill"></div></div>
 
-<p class="note">Tap the card or press Space to flip it. Use the → and ← keys for next and back. Tap or hover the orange button to hear the English word. Each round has about 22 words, and every word comes up twice. In Mix, you get it once in Hebrew and once in English.</p>
+<p class="note">Tap the card or press Space to flip it. Use the → and ← keys for next and back. Tap or hover the orange button to hear the English word. Each round has about 22 new words, picked at random, and every word comes up twice. After 4 rounds you have seen them all. In Mix, you get it once in Hebrew and once in English.</p>
 
 <div class="done" id="done" hidden>
   <div class="donebox">
@@ -140,13 +138,18 @@ const SPEAK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 const ROUNDS=4;  // the list is split into this many rounds
 const SHOWS=2;   // how many times each word comes up in a round
-// every 4th word goes to the same round, so each round mixes nouns, verbs, adjectives and phrases
-const GROUPS=Array.from({length:ROUNDS},(_,g)=>WORDS.map((_,i)=>i).filter(i=>i%ROUNDS===g));
-const DONE_KEY='wfc-done-test86';
-let doneRounds=[]; try{doneRounds=JSON.parse(localStorage.getItem(DONE_KEY))||[]}catch(e){}
-function saveDone(){try{localStorage.setItem(DONE_KEY,JSON.stringify(doneRounds))}catch(e){}}
-function firstOpen(){for(let g=0;g<ROUNDS;g++) if(!doneRounds.includes(g)) return g; return -1}
-let group=Math.max(0,firstOpen());
+// Words are dealt at random from the ones not seen yet, so after all the rounds every word has come up.
+const KEY='wfc-deal-test86';
+let st={round:0,seen:[],cur:[]};   // rounds finished, word numbers seen, this round's word numbers
+try{const o=JSON.parse(localStorage.getItem(KEY)); if(o&&Array.isArray(o.seen)&&Array.isArray(o.cur)) st=o}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function curDone(){return st.cur.every(i=>st.seen.includes(i))}   // also true when nothing is dealt yet
+function deal(){
+  if(st.round>=ROUNDS) st={round:0,seen:[],cur:[]};
+  const left=shuffleArr(WORDS.map((_,i)=>i).filter(i=>!st.seen.includes(i)));
+  st.cur=left.slice(0,Math.ceil(left.length/(ROUNDS-st.round)));
+  save();
+}
 let mode='he', order=[], sides=[], pos=0, lastSpoken=0;
 const card=document.getElementById('card'), front=document.getElementById('front'), back=document.getElementById('back'), count=document.getElementById('count');
 
@@ -163,7 +166,7 @@ function pickSides(){
 function buildDeck(){
   order=[];
   for(let r=0;r<SHOWS;r++){
-    const round=shuffleArr([...GROUPS[group]]);
+    const round=shuffleArr([...st.cur]);
     if(order.length && round[0]===order[order.length-1]) [round[0],round[1]]=[round[1],round[0]];
     order.push(...round);
   }
@@ -174,26 +177,21 @@ function goNext(){
   pos++; render();
 }
 function goPrev(){if(pos>0){pos--;render()}}
-function playRound(g){group=g;drawRounds();restart()}
-function drawRounds(){
-  document.querySelectorAll('.rounds button').forEach((b,g)=>{
-    const d=doneRounds.includes(g);
-    b.textContent=(g+1)+(d?' ✓':'');
-    b.setAttribute('aria-pressed',g===group);
-    b.setAttribute('aria-label','Round '+(g+1)+(d?', done':''));
-  });
+function newRound(){deal();showRound();restart()}
+function showRound(){
+  document.getElementById('roundinfo').textContent='Round '+(st.round+1)+' of '+ROUNDS+' · '+st.seen.length+' of '+WORDS.length+' words done';
 }
 function restart(){document.getElementById('done').hidden=true;buildDeck();render()}
 
 function finish(){
   document.getElementById('fill').style.width='100%';
-  if(!doneRounds.includes(group)){doneRounds.push(group);saveDone()}
-  drawRounds();
-  const nextG=firstOpen(), all=nextG<0, go=document.getElementById('go');
-  document.getElementById('donebig').textContent=all?'You did it all!':'Round '+(group+1)+' done!';
-  document.getElementById('donetext').textContent=all?'All '+WORDS.length+' words, all '+ROUNDS+' rounds.':'You practiced '+GROUPS[group].length+' words. Take a break, or keep going.';
-  go.textContent=all?'Start from round 1':'Play round '+(nextG+1);
-  go.onclick=()=>{if(all){doneRounds=[];saveDone()} playRound(all?0:nextG)};
+  if(!curDone()){st.seen.push(...st.cur);st.round++;save()}
+  const all=st.round>=ROUNDS, go=document.getElementById('go');
+  document.getElementById('roundinfo').textContent='Round '+st.round+' of '+ROUNDS+' · '+st.seen.length+' of '+WORDS.length+' words done';
+  document.getElementById('donebig').textContent=all?'You did it all!':'Round '+st.round+' done!';
+  document.getElementById('donetext').textContent=all?'You saw all '+WORDS.length+' words.':st.seen.length+' words done, '+(WORDS.length-st.seen.length)+' to go. Take a break, or keep going.';
+  go.textContent=all?'Shuffle and start again':'New words: round '+(st.round+1);
+  go.onclick=newRound;
   document.getElementById('done').hidden=false;
   go.focus();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
@@ -300,9 +298,8 @@ document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click'
   pickSides();render();
 }));
 
-document.querySelectorAll('.rounds button').forEach((b,g)=>b.addEventListener('click',()=>playRound(g)));
-
-drawRounds();buildDeck();render();
+if(curDone()) deal();
+showRound();buildDeck();render();
 }
 </script>
 </body>
