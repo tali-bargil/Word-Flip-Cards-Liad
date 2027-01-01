@@ -59,6 +59,11 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .donebox .big{font-size:40px;font-weight:700;line-height:1.1}
 .donebox p{margin:10px 0 20px}
 .donebox button{font:600 17px Rubik,sans-serif;min-height:48px;padding:8px 24px;border-radius:14px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.donebox .second{background:transparent;color:var(--ink);margin-top:8px;border:2px solid #b9c4d1}
+.donebox button{width:100%}
+.rounds{display:flex;align-items:center;gap:8px;justify-content:center;margin:-6px 0 18px;font-weight:600}
+.rounds button{font:600 17px Rubik,sans-serif;min-height:44px;min-width:52px;padding:6px 10px;border-radius:12px;border:0;background:var(--soft);color:var(--text);cursor:pointer;white-space:nowrap}
+.rounds button[aria-pressed=true]{background:#fff;color:var(--ink)}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 </style>
@@ -71,6 +76,7 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   <button data-mode="en" aria-pressed="false">English → עברית</button>
   <button data-mode="mix" aria-pressed="false">Mix</button>
 </div>
+<div class="rounds" role="group" aria-label="Round"><span>Round</span><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button></div>
 <div class="voicerow">
   <label for="voice">Voice</label>
   <select id="voice"><option value="">Loading voices…</option></select>
@@ -86,19 +92,20 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
 <div class="bar">
   <button id="prev" aria-label="Previous card">←</button>
-  <span class="count" id="count">1 / 48</span>
+  <span class="count" id="count">1 / 44</span>
   <button id="next" class="main" aria-label="Next card">Next →</button>
   <button id="shuffle">Start over</button>
 </div>
 <div class="prog" aria-hidden="true"><div id="fill"></div></div>
 
-<p class="note">Tap the card or press Space to flip it. Use the → and ← keys for next and back. Tap or hover the orange button to hear the English word. Every word comes up 3 times, in random order.</p>
+<p class="note">Tap the card or press Space to flip it. Use the → and ← keys for next and back. Tap or hover the orange button to hear the English word. Each round has about 22 words, and every word comes up twice. In Mix, you get it once in Hebrew and once in English.</p>
 
 <div class="done" id="done" hidden>
   <div class="donebox">
-    <div class="big">Well done!</div>
-    <p>You saw every word 3 times.</p>
-    <button id="again">Play again</button>
+    <div class="big" id="donebig">Round done!</div>
+    <p id="donetext"></p>
+    <button id="go">Next round</button>
+    <button id="again" class="second">Same words again</button>
   </div>
 </div>
 <canvas id="confetti" aria-hidden="true"></canvas>
@@ -106,23 +113,57 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 <script>
 {
 const WORDS=[
- ["expensive","יקר"],["buy","לקנות"],["world","עולם"],["cheap","זול"],
- ["costs","עולה (כסף)"],["prefer","מעדיפים"],["equipment","ציוד"],["between","בין"],
- ["understand","להבין"],["at least","לפחות"],["comes from","מגיע מ..."],["leash","רצועה"],
- ["country","מדינה, ארץ"],["describe","לתאר"],["because","כי, בגלל ש..."],["children","ילדים"]
+ ["ability","יכולת"],["adult","מבוגר"],["athlete","ספורטאי"],["audience","קהל"],
+ ["cash","מזומן"],["champion","אלוף"],["chance","סיכוי, הזדמנות"],["competition","תחרות"],
+ ["distance","מרחק"],["effort","מאמץ"],["event","אירוע"],["exercise","תרגיל, פעילות גופנית"],
+ ["goal","מטרה, גול"],["heart","לב"],["instruction","הוראה"],["judge","שופט"],
+ ["key","מפתח"],["life","חיים"],["past","עבר"],["opportunity","הזדמנות"],
+ ["player","שחקן"],["project","פרויקט"],["puzzle","פאזל, חידה"],["quiz","חידון, בוחן"],
+ ["race","מרוץ"],["role","תפקיד"],["stage","במה, שלב"],["success","הצלחה"],
+ ["surprise","הפתעה"],["topic","נושא"],["training","אימון"],["voice","קול"],
+ ["appear","להופיע, להיראות"],["become","להפוך ל, להיעשות"],["collect","לאסוף"],["compete","להתחרות"],
+ ["discover","לגלות"],["dream","לחלום"],["entertain","לבדר"],["expect","לצפות ל"],
+ ["lose","להפסיד, לאבד"],["perform","להופיע על במה, לבצע"],["practice","להתאמן, לתרגל"],["prove","להוכיח"],
+ ["reach","להגיע אל, להשיג"],["take part (in)","להשתתף (ב)"],["try out","לנסות, להתנסות"],["win, won","לנצח, ניצח"],
+ ["wish","לאחל, לבקש משאלה"],["angry","כועס"],["double","כפול"],["final","סופי, אחרון"],
+ ["free","חופשי, חינם"],["great","נהדר, גדול"],["healthy","בריא"],["heavy","כבד"],
+ ["huge","ענק"],["musical","מוזיקלי"],["necessary","הכרחי, נחוץ"],["perfect","מושלם"],
+ ["personal","אישי"],["popular","פופולרי"],["prepared","מוכן"],["professional","מקצועי"],
+ ["public","ציבורי"],["serious","רציני"],["similar","דומה"],["successful","מצליח"],
+ ["total","כולל, מוחלט"],["valuable","בעל ערך"],["well-known","מפורסם, ידוע"],["at least","לפחות"],
+ ["badly","רע, בצורה גרועה"],["I don't mind","לא אכפת לי"],["in that case","במקרה כזה"],["it doesn't matter","זה לא משנה"],
+ ["just a minute","רק רגע"],["like","כמו"],["more or less","פחות או יותר"],["of course (not)","ברור (שלא)"],
+ ["onto","אל, על גבי"],["role model","מודל לחיקוי"],["that's all right","זה בסדר"],["the same","אותו דבר, אותו"],
+ ["(your) own","משלך"],["yours","שלך"]
 ];
 const SPEAK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 
-const ROUNDS=3;
+const ROUNDS=4;  // the list is split into this many rounds
+const SHOWS=2;   // how many times each word comes up in a round
+// every 4th word goes to the same round, so each round mixes nouns, verbs, adjectives and phrases
+const GROUPS=Array.from({length:ROUNDS},(_,g)=>WORDS.map((_,i)=>i).filter(i=>i%ROUNDS===g));
+const DONE_KEY='wfc-done-test86';
+let doneRounds=[]; try{doneRounds=JSON.parse(localStorage.getItem(DONE_KEY))||[]}catch(e){}
+function saveDone(){try{localStorage.setItem(DONE_KEY,JSON.stringify(doneRounds))}catch(e){}}
+function firstOpen(){for(let g=0;g<ROUNDS;g++) if(!doneRounds.includes(g)) return g; return -1}
+let group=Math.max(0,firstOpen());
 let mode='he', order=[], sides=[], pos=0, lastSpoken=0;
 const card=document.getElementById('card'), front=document.getElementById('front'), back=document.getElementById('back'), count=document.getElementById('count');
 
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function pickSides(){sides=order.map(()=>mode==='mix'?(Math.random()<.5?'he':'en'):mode)}
+// Mix: each word comes up once in Hebrew and once in English
+function pickSides(){
+  const seen={};
+  sides=order.map(i=>{
+    if(mode!=='mix') return mode;
+    seen[i]=seen[i]?(seen[i]==='he'?'en':'he'):(Math.random()<.5?'he':'en');
+    return seen[i];
+  });
+}
 function buildDeck(){
   order=[];
-  for(let r=0;r<ROUNDS;r++){
-    const round=shuffleArr(WORDS.map((_,i)=>i));
+  for(let r=0;r<SHOWS;r++){
+    const round=shuffleArr([...GROUPS[group]]);
     if(order.length && round[0]===order[order.length-1]) [round[0],round[1]]=[round[1],round[0]];
     order.push(...round);
   }
@@ -133,12 +174,28 @@ function goNext(){
   pos++; render();
 }
 function goPrev(){if(pos>0){pos--;render()}}
+function playRound(g){group=g;drawRounds();restart()}
+function drawRounds(){
+  document.querySelectorAll('.rounds button').forEach((b,g)=>{
+    const d=doneRounds.includes(g);
+    b.textContent=(g+1)+(d?' ✓':'');
+    b.setAttribute('aria-pressed',g===group);
+    b.setAttribute('aria-label','Round '+(g+1)+(d?', done':''));
+  });
+}
 function restart(){document.getElementById('done').hidden=true;buildDeck();render()}
 
 function finish(){
   document.getElementById('fill').style.width='100%';
+  if(!doneRounds.includes(group)){doneRounds.push(group);saveDone()}
+  drawRounds();
+  const nextG=firstOpen(), all=nextG<0, go=document.getElementById('go');
+  document.getElementById('donebig').textContent=all?'You did it all!':'Round '+(group+1)+' done!';
+  document.getElementById('donetext').textContent=all?'All '+WORDS.length+' words, all '+ROUNDS+' rounds.':'You practiced '+GROUPS[group].length+' words. Take a break, or keep going.';
+  go.textContent=all?'Start from round 1':'Play round '+(nextG+1);
+  go.onclick=()=>{if(all){doneRounds=[];saveDone()} playRound(all?0:nextG)};
   document.getElementById('done').hidden=false;
-  document.getElementById('again').focus();
+  go.focus();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
 }
 function confetti(){
@@ -189,17 +246,18 @@ sel.addEventListener('change',()=>{
   const v=currentVoice(); try{if(v)localStorage.setItem('wfc-voice',v.name)}catch(e){}
   lastSpoken=0; speak('Hello! Let\'s practise.');
 });
-document.getElementById('test').addEventListener('click',()=>{lastSpoken=0;speak(WORDS[order[pos]][0])});
+document.getElementById('test').addEventListener('click',()=>{lastSpoken=0;speak(WORDS[order[pos]][0].replace(/[()]/g,''))});
 try{if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}}catch(e){}
 
 function faceHTML(lang,w){
   if(lang==='he') return '<div class="word" dir="rtl" lang="he">'+w[1]+'</div>';
-  return '<div class="word" lang="en">'+w[0]+'</div><button class="say" type="button" data-say="'+w[0]+'" aria-label="Hear '+w[0]+'">'+SPEAK+'</button>';
+  return '<div class="word" lang="en">'+w[0]+'</div><button class="say" type="button" data-say="'+w[0].replace(/[()]/g,'')+'" aria-label="Hear '+w[0]+'">'+SPEAK+'</button>';
 }
 
 function render(){
   const w=WORDS[order[pos]], first=sides[pos], second=first==='he'?'en':'he';
-  card.classList.remove('flipped');
+  // turn back instantly, so the next answer never shows while the card is flipping
+  card.style.transition='none';card.classList.remove('flipped');void card.offsetWidth;card.style.transition='';
   front.innerHTML=faceHTML(first,w)+'<div class="hint">tap to flip</div>';
   back.innerHTML=faceHTML(second,w);
   count.textContent=(pos+1)+' / '+order.length;
@@ -242,7 +300,9 @@ document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click'
   pickSides();render();
 }));
 
-buildDeck();render();
+document.querySelectorAll('.rounds button').forEach((b,g)=>b.addEventListener('click',()=>playRound(g)));
+
+drawRounds();buildDeck();render();
 }
 </script>
 </body>
