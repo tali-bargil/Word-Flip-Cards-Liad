@@ -191,7 +191,7 @@ function start(){
 }
 function sentHTML(it,word){
   const b=word?'<span class="blank full">'+word+'</span>':'<span class="blank">&nbsp;</span>';
-  return it[0].replace('” “','”<br>“').replace('___',b);
+  return it[0].replace('” “','”<br>“').replace(/___([.,!?”]*)/,(_,end)=>'<span style="white-space:nowrap">'+b+end+'</span>');
 }
 function show(){
   const it=ITEMS[queue[0]]; answered=false; slip=false;
