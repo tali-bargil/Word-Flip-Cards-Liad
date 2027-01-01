@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish the Sentence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#1f7a6d;--ink:#10223a;--accent:#ff8a1f;--soft:rgba(255,255,255,.18);--good:#1e8a4c;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:#fff;font:17px/1.5 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px 32px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.1;margin:0 0 6px;text-align:center}
+.info{margin:0 0 12px;font-weight:600;text-align:center}
+.prog{width:min(560px,100%);height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-bottom:16px}
+#fill{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .3s}
+.card{width:min(560px,100%);background:#fff;color:var(--ink);border-radius:22px;box-shadow:0 10px 0 rgba(0,0,0,.14);padding:26px 20px;min-height:170px;display:flex;align-items:center;justify-content:center}
+.sent{font-size:clamp(23px,6vw,32px);font-weight:600;line-height:1.4;text-align:center;margin:0}
+.blank{display:inline-block;min-width:3.2em;border-bottom:4px solid var(--accent);line-height:1.15;text-align:center}
+.blank.full{min-width:0;color:var(--good);border-color:var(--good)}
+.choices{width:min(560px,100%);display:grid;gap:10px;margin-top:24px}
+button{font:600 20px Rubik,sans-serif;cursor:pointer;border:0;border-radius:14px;min-height:54px;padding:8px 18px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.choices button{background:#fff;color:var(--ink);border:3px solid #fff}
+.choices button.wrong{background:#f8dcd8;border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.choices button.right{background:#d8f3e2;border-color:var(--good);color:var(--good)}
+.choices button:disabled{cursor:default}
+.choices button.off{opacity:.45}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+.msg{min-height:54px;margin:14px 0 8px;text-align:center;font-weight:600;width:min(560px,100%)}
+.msg small{display:block;font-size:16px;font-weight:400}
+.acts{display:flex;gap:10px;justify-content:center;min-height:54px}
+.acts[hidden]{display:flex;visibility:hidden}
+#next,.donebox .main{background:var(--accent);color:var(--ink)}
+#hear{background:var(--soft);color:#fff}
+.voicerow{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:24px;font-weight:600}
+.voicerow select{font:16px Rubik,sans-serif;min-height:44px;max-width:min(300px,70vw);padding:6px 10px;border-radius:12px;border:0;background:#fff;color:var(--ink)}
+.done{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,35,31,.6);z-index:5;padding:16px}
+.done[hidden]{display:none}
+.donebox{background:#fff;color:var(--ink);border-radius:22px;padding:30px 24px;text-align:center;width:min(380px,100%)}
+.donebox .big{font-size:36px;font-weight:700;line-height:1.1}
+.donebox p{margin:10px 0 18px}
+.donebox button{width:100%;font-size:18px}
+.donebox .second{background:none;border:2px solid #b9c4d1;color:var(--ink);margin-top:8px}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<h1>Finish the sentence</h1>
+<p class="info" id="info"></p>
+<div class="prog" aria-hidden="true"><div id="fill"></div></div>
+<div class="card" id="card"><p class="sent" id="sent"></p></div>
+<div class="choices" id="choices" role="group" aria-label="Choose the word"></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="acts" id="acts" hidden>
+  <button id="hear" type="button">Hear it again</button>
+  <button id="next" type="button">Next →</button>
+</div>
+<div class="voicerow"><label for="voice">Voice</label><select id="voice"><option value="">Default voice</option></select></div>
+
+<div class="done" id="done" hidden>
+  <div class="donebox">
+    <div class="big" id="donebig"></div>
+    <p id="donetext"></p>
+    <button id="go" class="main" type="button"></button>
+    <button id="again" class="second" type="button">Same sentences again</button>
+  </div>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+{
+// [sentence, right word, wrong, wrong]. A 1 at the end = present simple verb: the first wrong word is the same verb in the wrong form.
+const ITEMS=[
+ ["Birds have the ___ to fly.", "ability", "distance", "topic"],
+ ["A child pays 20 shekels, but an ___ pays 40.", "adult", "event", "audience"],
+ ["She runs, swims and jumps every day. She is a great ___.", "athlete", "judge", "quiz"],
+ ["The ___ clapped at the end of the show.", "audience", "distance", "key"],
+ ["I don’t have a credit card, so I pay with ___.", "cash", "effort", "training"],
+ ["He won every game this year. He is the ___!", "champion", "judge", "stage"],
+ ["It’s sunny, so there is only a small ___ of rain.", "chance", "goal", "role"],
+ ["Ten singers want to win the singing ___.", "competition", "distance", "heart"],
+ ["The ___ from my house to school is two kilometers.", "distance", "success", "surprise"],
+ ["You worked so hard! You really made an ___.", "effort", "adult", "audience"],
+ ["The school party is the biggest ___ of the year.", "event", "voice", "key"],
+ ["Running is good ___ for your body.", "exercise", "cash", "past"],
+ ["He kicked the ball into the net. It’s a ___!", "goal", "role", "topic"],
+ ["When I run fast, my ___ beats quickly.", "heart", "key", "project"],
+ ["Read the ___ before you start the test.", "instruction", "success", "heart"],
+ ["The ___ gave the dancer 10 points.", "judge", "stage", "puzzle"],
+ ["I can’t open the door. I lost my ___.", "key", "goal", "role"],
+ ["My grandfather is 90. He has had a long and happy ___.", "life", "key", "quiz"],
+ ["The trip to London is a great ___ to practice English.", "opportunity", "distance", "voice"],
+ ["In the ___, people did not have phones.", "past", "race", "quiz"],
+ ["He is a good basketball ___.", "player", "puzzle", "voice"],
+ ["We are making a class ___ about animals.", "project", "heart", "chance"],
+ ["This ___ has 500 pieces.", "puzzle", "voice", "race"],
+ ["The teacher gave us a short ___ with ten questions.", "quiz", "life", "stage"],
+ ["Who ran the fastest and won the ___?", "race", "topic", "voice"],
+ ["She has the main ___ in the movie.", "role", "distance", "race"],
+ ["The singer stood on the ___ and sang.", "stage", "effort", "topic"],
+ ["Everyone loved the show. It was a big ___!", "success", "distance", "voice"],
+ ["Shh! Don’t tell her about the party. It’s a ___!", "surprise", "heart", "voice"],
+ ["The ___ of my presentation is dogs.", "topic", "race", "player"],
+ ["The team has football ___ every Sunday.", "training", "cash", "success"],
+ ["She sings beautifully. She has a lovely ___.", "voice", "race", "distance"],
+ ["A rainbow ___ in the sky after the rain.", "appears", "appear", "collects", 1],
+ ["Water ___ ice when it is very cold.", "becomes", "become", "competes", 1],
+ ["My brother ___ stamps. He has 200 of them!", "collects", "collect", "performs", 1],
+ ["Runners from ten countries ___ in this race every year.", "compete", "competes", "prove", 1],
+ ["The baby ___ something new every day.", "discovers", "discover", "competes", 1],
+ ["I ___ about flying every night.", "dream", "dreams", "reach", 1],
+ ["Clowns ___ children at birthday parties.", "entertain", "entertains", "prove", 1],
+ ["My teacher ___ us to listen in class.", "expects", "expect", "collects", 1],
+ ["He always ___ his keys. He can never find them!", "loses", "lose", "becomes", 1],
+ ["The singer ___ on stage every Friday.", "performs", "perform", "reaches", 1],
+ ["We ___ the piano every day.", "practice", "practices", "expect", 1],
+ ["This photo ___ that I was there!", "proves", "prove", "competes", 1],
+ ["She is very tall, so she ___ the top shelf easily.", "reaches", "reach", "dreams", 1],
+ ["All the children ___ in the school play every year.", "take part", "takes part", "expect", 1],
+ ["My friends always ___ my new games.", "try out", "tries out", "become", 1],
+ ["Our team plays very well. It ___ every game.", "wins", "win", "becomes", 1],
+ ["Grandma always ___ me a happy birthday.", "wishes", "wish", "practices", 1],
+ ["You must be ___ 12 years old to see this movie.", "at least", "of course", "the same"],
+ ["I slept ___ last night, so I’m tired.", "badly", "onto", "yours"],
+ ["“Pizza or pasta?” “___. I like both!”", "I don’t mind", "Just a minute", "In that case"],
+ ["“It’s raining.” “___, let’s stay home.”", "In that case", "At least", "The same"],
+ ["“Sorry, I forgot your book.” “___. I don’t need it today.”", "It doesn’t matter", "Just a minute", "More or less"],
+ ["“Are you ready?” “___! I need to put on my shoes.”", "Just a minute", "I don’t mind", "At least"],
+ ["He swims ___ a fish.", "like", "onto", "yours"],
+ ["“Did you finish your homework?” “___. I have one more question to do.”", "More or less", "In that case", "I don’t mind"],
+ ["“Can I use your pen?” “___! Here you are.”", "Of course", "The same", "At least"],
+ ["The cat jumped ___ the table.", "onto", "at least", "yours"],
+ ["My big sister is kind and works hard. She is my ___.", "role model", "instruction", "distance"],
+ ["“I’m sorry I’m late.” “___. We didn’t start yet.”", "That’s all right", "The same", "More or less"],
+ ["We have ___ shirt! Yours is blue and mine is blue too.", "the same", "like", "at least"],
+ ["You don’t need to share. You have your ___ room.", "own", "yours", "like"],
+ ["This is my bag. That one is ___.", "yours", "own", "onto"],
+ ["Dad was ___ because I broke the window.", "angry", "musical", "double"],
+ ["This is a ___ burger. It has two hamburgers inside.", "double", "serious", "musical"],
+ ["This is the ___ lesson. Tomorrow the summer vacation starts!", "final", "heavy", "angry"],
+ ["You don’t have to pay. It’s ___!", "free", "heavy", "angry"],
+ ["I had a ___ time at the party. I loved it!", "great", "heavy", "necessary"],
+ ["Fruit and vegetables are ___ food.", "healthy", "angry", "serious"],
+ ["This bag is so ___! I can’t lift it.", "heavy", "popular", "free"],
+ ["An elephant is a ___ animal.", "huge", "double", "final"],
+ ["A guitar is a ___ instrument.", "musical", "healthy", "angry"],
+ ["Water is ___ for life. Nobody can live without it.", "necessary", "angry", "similar"],
+ ["I got 100 on the test. All my answers were right. It was ___!", "perfect", "heavy", "similar"],
+ ["Don’t read my diary! It’s ___.", "personal", "public", "popular"],
+ ["Everybody at school likes this song. It’s very ___.", "popular", "angry", "personal"],
+ ["I studied all week, so I’m ___ for the test.", "prepared", "similar", "heavy"],
+ ["Playing football is his job. He is a ___ player.", "professional", "total", "double"],
+ ["Everyone can play here. It’s a ___ park.", "public", "personal", "serious"],
+ ["He never laughs or makes jokes. He is very ___.", "serious", "double", "free"],
+ ["The twins look very ___. I can’t tell who is who!", "similar", "final", "public"],
+ ["Thousands of people buy her books. She is a ___ writer.", "successful", "double", "similar"],
+ ["I have 3 red pens and 2 blue pens. The ___ number is 5.", "total", "angry", "personal"],
+ ["This gold ring is very ___. It costs a lot of money.", "valuable", "angry", "free"],
+ ["Everyone knows this singer. She is ___ all over the world.", "well-known", "prepared", "double"]
+];
+const ROUNDS=4;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// Random sentences each round, from the ones not done yet
+const KEY='fts-deal-test86';
+let st={round:0,seen:[],cur:[]};
+try{const o=JSON.parse(localStorage.getItem(KEY)); if(o&&Array.isArray(o.seen)&&Array.isArray(o.cur)) st=o}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function curDone(){return st.cur.every(i=>st.seen.includes(i))}
+function deal(){
+  if(st.round>=ROUNDS) st={round:0,seen:[],cur:[]};
+  const left=shuffle(ITEMS.map((_,i)=>i).filter(i=>!st.seen.includes(i)));
+  st.cur=left.slice(0,Math.ceil(left.length/(ROUNDS-st.round)));
+  save();
+}
+
+let queue=[], solved=0, firstTry=0, missed=new Set(), slip=false, answered=false, total=0;
+function info(r){$('info').textContent='Round '+r+' of '+ROUNDS+' · '+st.seen.length+' of '+ITEMS.length+' sentences done'}
+function start(){
+  $('done').hidden=true; queue=shuffle([...st.cur]); total=queue.length; solved=0; firstTry=0; missed=new Set();
+  info(curDone()?st.round:st.round+1); show();
+}
+function sentHTML(it,word){
+  const b=word?'<span class="blank full">'+word+'</span>':'<span class="blank">&nbsp;</span>';
+  return it[0].replace('” “','”<br>“').replace('___',b);
+}
+function show(){
+  const it=ITEMS[queue[0]]; answered=false; slip=false;
+  $('sent').innerHTML=sentHTML(it); $('msg').textContent=missed.has(queue[0])?'Try this one again.':''; $('acts').hidden=true;
+  $('fill').style.width=(solved/total*100)+'%';
+  $('choices').innerHTML='';
+  shuffle([1,2,3]).forEach(k=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=it[k]; b.dataset.k=k;
+    b.addEventListener('click',()=>choose(b,k)); $('choices').append(b);
+  });
+}
+function choose(b,k){
+  if(answered||b.disabled) return;
+  const it=ITEMS[queue[0]];
+  if(k!==1){
+    slip=true; b.disabled=true; b.classList.add('wrong','shake');
+    if(it[4]&&k===2){
+      const [base,s]=[it[1],it[2]].sort((x,y)=>x.length-y.length);
+      $('msg').innerHTML='Right verb, wrong form. Who is doing it?<small>I, you, we, they <b>'+base+'</b> · he, she, it <b>'+s+'</b></small>';
+    } else $('msg').textContent='Not this one. Try again!';
+    return;
+  }
+  answered=true; b.classList.add('right');
+  document.querySelectorAll('#choices button').forEach(x=>{if(x!==b&&!x.disabled)x.classList.add('off');x.disabled=true});
+  $('sent').innerHTML=sentHTML(it,it[1]);
+  $('msg').textContent='Yes! Now say the whole sentence out loud.';
+  $('acts').hidden=false; $('next').focus({preventScroll:true});
+  speak();
+}
+function next(){
+  if(!answered) return;
+  const i=queue.shift();
+  if(slip){missed.add(i);queue.push(i)} else {solved++; if(!missed.has(i)) firstTry++}
+  if(queue.length) show(); else finish();
+}
+function finish(){
+  if(!curDone()){st.seen.push(...st.cur);st.round++;save()}
+  answered=false; info(st.round); $('fill').style.width='100%';
+  const all=st.round>=ROUNDS;
+  $('donebig').textContent=all?'You did it all!':'Round '+st.round+' done!';
+  $('donetext').textContent='You got '+firstTry+' of '+total+' right the first time. '+(all?'That was the last round!':'Take a break, or keep going.');
+  $('go').textContent=all?'Shuffle and start again':'New sentences: round '+(st.round+1);
+  $('done').hidden=false; $('go').focus();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
+}
+$('next').addEventListener('click',next);
+$('hear').addEventListener('click',()=>speak());
+$('go').addEventListener('click',()=>{deal();start()});
+$('again').addEventListener('click',start);
+document.addEventListener('keydown',e=>{
+  if(!$('done').hidden||e.target===$('voice')||e.repeat) return;
+  if(/^[123]$/.test(e.key)){const b=$('choices').children[+e.key-1]; if(b) b.click()}
+  if(e.key==='ArrowRight') next();
+});
+
+function confetti(){
+  const c=$('confetti'), x=c.getContext('2d'), W=c.width=innerWidth, H=c.height=innerHeight;
+  const cols=['#ff8a1f','#ffd23f','#3ec46d','#4fb3e8','#ff5d8f','#ffffff'];
+  const ps=Array.from({length:160},()=>({x:Math.random()*W,y:-20-Math.random()*H*.6,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,r:Math.random()*6.3,vr:(Math.random()-.5)*.3,w:6+Math.random()*6,h:8+Math.random()*8,c:cols[Math.floor(Math.random()*cols.length)]}));
+  const t0=performance.now();
+  (function step(t){
+    x.clearRect(0,0,W,H);
+    for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.vy+=.03;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()}
+    if(t-t0<4500) requestAnimationFrame(step); else x.clearRect(0,0,W,H);
+  })(t0);
+}
+
+// Voice: same choice as the flip cards
+const sel=$('voice');
+const FEMALE=/aria|jenny|michelle|ana\b|emma|ava|sonia|libby|natasha|clara|samantha|victoria|karen|moira|tessa|fiona|zira|susan|hazel|female|allison|serena|nicky|joanna|salli|kendra|kimberly|ivy/i;
+const NATURAL=/natural|neural|online|enhanced|premium|google/i;
+let voices=[];
+function score(v){return (NATURAL.test(v.name)?4:0)+(FEMALE.test(v.name)?2:0)+(/en(-|_)US/i.test(v.lang)?1:0)}
+function loadVoices(){
+  try{
+    voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
+    if(!voices.length) return;
+    let saved=''; try{saved=localStorage.getItem('wfc-voice')||''}catch(e){}
+    sel.innerHTML=''; voices.forEach((v,i)=>sel.add(new Option(v.name.replace(/^Microsoft |^Google /,'')+' ('+v.lang+')',i)));
+    sel.value=String(Math.max(0,voices.findIndex(v=>v.name===saved)));
+  }catch(e){}
+}
+function say(text){
+  try{
+    const s=speechSynthesis; s.cancel();
+    const u=new SpeechSynthesisUtterance(text), v=voices[+sel.value]; u.lang='en-US'; u.rate=.85;
+    if(v){u.voice=v;u.lang=v.lang} s.speak(u);
+  }catch(e){}
+}
+function speak(){const it=ITEMS[queue[0]]; say(it[0].replace('___',it[1]).replace(/[“”"]/g,''))}
+sel.addEventListener('change',()=>{const v=voices[+sel.value]; try{if(v)localStorage.setItem('wfc-voice',v.name)}catch(e){} say('Hello! Let\'s practice.')});
+try{if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}}catch(e){}
+
+if(curDone()) deal();
+start();
+}
+</script>
+</body>
+</html>
