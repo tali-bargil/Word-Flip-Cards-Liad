@@ -64,9 +64,13 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .roundinfo{margin:-6px 0 18px;font-weight:600;text-align:center}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
+.home{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:6px 16px;margin:0 0 10px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-weight:600;font-size:16px;text-decoration:none}
+.home:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.donebox .homelink{display:inline-block;margin-top:14px;padding:8px;color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
+<a class="home" href="https://tali-bargil.github.io/English-Corner/liad.html">← All games</a>
 <h1>Flip the card</h1>
 
 <div class="modes" role="group" aria-label="Card side">
@@ -104,6 +108,7 @@ select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
     <p id="donetext"></p>
     <button id="go">Next round</button>
     <button id="again" class="second">Same words again</button>
+    <a class="homelink" href="https://tali-bargil.github.io/English-Corner/liad.html">← All games</a>
   </div>
 </div>
 <canvas id="confetti" aria-hidden="true"></canvas>

@@ -45,9 +45,13 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
 .donebox .second{background:none;border:2px solid #b9c4d1;color:var(--ink);margin-top:8px}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media(prefers-reduced-motion:reduce){.shake{animation:none}}
+.home{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:6px 16px;margin:0 0 10px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-weight:600;font-size:16px;text-decoration:none}
+.home:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.donebox .homelink{display:inline-block;margin-top:14px;padding:8px;color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
+<a class="home" href="https://tali-bargil.github.io/English-Corner/liad.html">← All games</a>
 <h1>Finish the sentence</h1>
 <p class="info" id="info"></p>
 <div class="prog" aria-hidden="true"><div id="fill"></div></div>
@@ -66,6 +70,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
     <p id="donetext"></p>
     <button id="go" class="main" type="button"></button>
     <button id="again" class="second" type="button">Same sentences again</button>
+    <a class="homelink" href="https://tali-bargil.github.io/English-Corner/liad.html">← All games</a>
   </div>
 </div>
 <canvas id="confetti" aria-hidden="true"></canvas>
